@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stars App</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+body, html {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    font-family: Arial, sans-serif;
+    background: #0f172a;
+    color: white;
+    display: flex;
+    flex-direction: column;
+}
+header {
+    width: 100%;
+    text-align: center;
+    padding: 20px 0;
+    background: #1e293b;
+    font-size: 24px;
+    font-weight: bold;
+}
+.main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    width: 90%;
+    max-width: 450px;
+    margin: auto;
+}
+.card {
+    background: #1e293b;
+    padding: 20px;
+    border-radius: 15px;
+    width: 100%;
+    text-align: center;
+    margin-bottom: 15px;
+}
+input, button {
+    padding: 12px;
+    margin-top: 10px;
+    width: 100%;
+    border-radius: 10px;
+    border: none;
+    font-size: 16px;
+}
+input { background: #0f172a; color: white; border: 1px solid #334155; }
+button { background: #22c55e; color: white; }
+button:hover { background: #16a34a; cursor: pointer; }
+.message {
+    margin-top: 10px;
+    padding: 10px;
+    border-radius: 10px;
+    background: #334155;
+    display: none;
+}
+.star-animation {
+    font-size: 24px;
+    color: gold;
+    position: absolute;
+    animation: floatStar 1s ease-out forwards;
+}
+@keyframes floatStar {
+    0% { opacity: 1; transform: translateY(0); }
+    100% { opacity: 0; transform: translateY(-50px); }
+}
+footer {
+    width: 100%;
+    padding: 15px 0;
+    text-align: center;
+    background: #1e293b;
+}
+</style>
+</head>
+<body>
+
+<header>⭐ Stars App</header>
+
+<div class="main">
+    <div class="card">
+        <div>Ваши звёзды: <span id="starCount">0</span> ⭐</div>
+        <div id="taskText" style="margin-top:15px; font-weight:bold;">Нажмите кнопку ниже, чтобы получить задание</div>
+        <button id="newTaskBtn">Новое задание</button>
+    </div>
+
+    <div class="card">
+        <input type="text" id="taskInput" placeholder="Введите ответ на задание">
+        <input type="number" id="inputStars" placeholder="Сколько звезд хотите использовать?" min="1">
+        <button id="submitBtn">Отправить на проверку</button>
+        <div class="message" id="messageBox"></div>
+    </div>
+</div>
+
+<footer>Telegram WebApp</footer>
+
+<script>
+const tg = window.Telegram.WebApp;
+tg.expand();
+
+// Баланс звезд (для теста — локально)
+let stars = localStorage.getItem('stars') ? parseInt(localStorage.getItem('stars')) : 10;
+document.getElementById('starCount').innerText = stars;
+
+// Задания
+const tasks = [
+    {text: "Сколько будет 2 + 2?", answer: "4"},
+    {text: "Введите любое слово с буквой 'А'", answer: "containsA"},
+    {text: "Напишите 'Telegram'", answer: "telegram"}
+];
+
+let currentTask = null;
+
+function showMessage(text) {
+    const box = document.getElementById('messageBox');
+    box.innerText = text;
+    box.style.display = 'block';
+    setTimeout(() => box.style.display = 'none', 3000);
+}
+
+function generateTask() {
+    currentTask = tasks[Math.floor(Math.random() * tasks.length)];
+    document.getElementById('taskText').innerText = currentTask.text;
+    document.getElementById('taskInput').value = "";
+}
+
+function animateStars(count) {
+    const main = document.querySelector('.main');
+    for (let i=0; i<count; i++) {
+        const star = document.createElement('div');
+        star.className = 'star-animation';
+        star.style.left = Math.random()*80 + '%';
+        star.innerText = "⭐";
+        main.appendChild(star);
+        setTimeout(() => star.remove(), 1000);
+    }
+}
+
+// Новое задание
+document.getElementById('newTaskBtn').addEventListener('click', generateTask);
+
+// Отправка на проверку боту
+document.getElementById('submitBtn').addEventListener('click', () => {
+    const inputAnswer = document.getElementById('taskInput').value.trim();
+    const inputStars = parseInt(document.getElementById('inputStars').value);
+
+    if (!inputStars || inputStars <= 0) { showMessage("Введите корректное количество звезд"); return; }
+    if (inputStars > stars) { showMessage("У вас недостаточно звезд для этого задания"); return; }
+    if (!currentTask) { showMessage("Сначала сгенерируйте задание"); return; }
+
+    let correct = false;
+    if (currentTask.answer === "containsA") {
+        if (inputAnswer.toLowerCase().includes('а')) correct = true;
+    } else if (currentTask.answer === "telegram") {
+        if (inputAnswer.toLowerCase() === "telegram".toLowerCase()) correct = true;
+    } else {
+        if (inputAnswer === currentTask.answer) correct = true;
+    }
+
+    if (correct) {
+        stars -= inputStars;
+        localStorage.setItem('stars', stars);
+        document.getElementById('starCount').innerText = stars;
+        animateStars(inputStars);
+
+        tg.sendData(JSON.stringify({
+            task: currentTask.text,
+            userAnswer: inputAnswer,
+            starsUsed: inputStars
+        }));
+
+        showMessage(`Задание выполнено! ⭐ ${inputStars} звезд в пути на аккаунт.`);
+        generateTask();
+    } else {
+        showMessage("Ответ неверный, попробуйте снова!");
+    }
+});
+</script>
+
+</body>
+</html>
